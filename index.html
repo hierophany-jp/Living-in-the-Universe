@@ -1,0 +1,966 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>うちゅうでいきる｜Hierophany Web絵本</title>
+<meta name="description" content="Hierophany 絵本『うちゅうでいきる』。見開きのまま、指でめくって読むWeb絵本。全79見開き。">
+<style>
+/* Design tokens (design_sense): bg #16233f / text #f7f3ea (14.09:1) / accent gold #c9a86a (6.90:1)
+   / muted #b9c2d4 (8.71:1) / panel #1b2c4e. Type: Hiragino Mincho / YuMincho serif.
+   Spacing scale 4/8/12/16/24/32. Radius 8/16. Gold used sparingly; no purple-blue gradient, no emoji icons. */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#16233f;--panel:#1b2c4e;--text:#f7f3ea;--accent:#c9a86a;--muted:#b9c2d4;
+  --bar:rgba(22,35,63,.78);--hairline:rgba(201,168,106,.35);--btnline:rgba(247,243,234,.32);
+}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:"Hiragino Mincho ProN","YuMincho","Yu Mincho",serif;
+  overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+/* quiet star field, watercolor-night mood */
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;opacity:.55;
+  background:
+    radial-gradient(1.5px 1.5px at 12% 18%,rgba(247,243,234,.8),transparent 60%),
+    radial-gradient(1px 1px at 28% 72%,rgba(247,243,234,.6),transparent 60%),
+    radial-gradient(1.5px 1.5px at 44% 10%,rgba(201,168,106,.7),transparent 60%),
+    radial-gradient(1px 1px at 63% 84%,rgba(247,243,234,.55),transparent 60%),
+    radial-gradient(1.5px 1.5px at 78% 22%,rgba(247,243,234,.75),transparent 60%),
+    radial-gradient(1px 1px at 90% 58%,rgba(201,168,106,.6),transparent 60%),
+    radial-gradient(1px 1px at 6% 88%,rgba(247,243,234,.5),transparent 60%),
+    radial-gradient(1px 1px at 55% 40%,rgba(247,243,234,.45),transparent 60%),
+    radial-gradient(120% 90% at 50% 42%,transparent 55%,rgba(8,13,26,.55) 100%);
+}
+#stage{position:fixed;inset:0;display:grid;place-items:center;padding:40px 16px 76px}
+#bookTitle{
+  position:fixed;top:calc(10px + env(safe-area-inset-top));left:16px;z-index:10;
+  font-size:14px;letter-spacing:.28em;color:var(--accent);pointer-events:none;
+}
+#hint{
+  position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:10;
+  color:var(--text);background:var(--bar);border:1px solid var(--hairline);border-radius:999px;
+  padding:8px 16px;font-size:14px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .3s ease;
+}
+@media (orientation:portrait){
+  #hint{opacity:1}
+  #bookTitle{display:none}
+  #stage{padding-top:64px}
+}
+/* ---- book ---- */
+#book{
+  position:relative;width:min(100%,calc((100dvh - 116px)*1.5));aspect-ratio:3/2;
+  touch-action:none;cursor:grab;perspective:1800px;perspective-origin:50% 50%;
+}
+#book:active{cursor:grabbing}
+#pages{
+  position:absolute;inset:0;border-radius:8px;overflow:hidden;background:#0e1830;
+  box-shadow:0 24px 64px rgba(0,0,0,.5),0 4px 16px rgba(0,0,0,.4);
+}
+#pages img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#underImg{z-index:1;visibility:hidden}
+#staticImg{z-index:2;visibility:hidden}
+#castShadow{
+  position:absolute;top:0;bottom:0;width:180px;z-index:3;pointer-events:none;opacity:0;
+  background:linear-gradient(to right,transparent,rgba(6,10,22,.55) 50%,transparent);
+}
+#spine{
+  position:absolute;top:0;bottom:0;left:50%;width:28px;transform:translateX(-50%);z-index:4;pointer-events:none;
+  background:linear-gradient(to right,transparent,rgba(0,0,0,.10) 45%,rgba(0,0,0,.17) 50%,rgba(255,255,255,.06) 55%,transparent);
+}
+#flatImg{z-index:5}
+#veil{
+  position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:#101d38;
+  transition:opacity .45s ease;
+}
+#veil[hidden]{display:none}
+#veil .veilInner{text-align:center;color:var(--muted);font-size:14px;letter-spacing:.2em}
+#veil .veilTitle{color:var(--text);font-size:24px;letter-spacing:.34em;margin-bottom:16px;text-indent:.34em}
+.veilStar{
+  width:18px;height:18px;margin:0 auto 12px;background:var(--accent);
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  animation:veilPulse 1.6s ease-in-out infinite;
+}
+@keyframes veilPulse{0%,100%{opacity:.35;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+/* flipping leaf: vertical strips, each rotateY + shading (curl model in JS) */
+#flipLayer{position:absolute;inset:0;z-index:7;pointer-events:none;transform-style:preserve-3d;perspective:1800px;perspective-origin:50% 50%;visibility:hidden}
+.strip{position:absolute;left:0;top:0;height:100%;transform-origin:0 50%;transform-style:preserve-3d;will-change:transform}
+.face{position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;background-repeat:no-repeat}
+.faceA{background-image:var(--imgA)}
+.faceB{background-image:var(--imgB);transform:rotateY(180deg)}
+.shade{position:absolute;inset:0;background:#060a16;opacity:0;pointer-events:none}
+.glow{position:absolute;inset:0;background:#fff8ea;opacity:0;pointer-events:none}
+.sparkStar{
+  position:absolute;z-index:8;width:26px;height:26px;pointer-events:none;background:var(--accent);
+  clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  filter:drop-shadow(0 0 10px rgba(201,168,106,.95));
+}
+.sparkDot{position:absolute;z-index:8;width:6px;height:6px;border-radius:50%;background:var(--text);
+  box-shadow:0 0 12px 3px rgba(201,168,106,.8);pointer-events:none}
+/* ---- control bar ---- */
+#bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;align-items:center;justify-content:center;
+  gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  background:var(--bar);backdrop-filter:blur(12px);border-top:1px solid var(--hairline);
+}
+button{
+  font:inherit;color:var(--text);background:transparent;border:1px solid var(--btnline);border-radius:999px;
+  padding:8px 14px;min-height:40px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  font-size:14px;white-space:nowrap;transition:transform .12s ease,border-color .12s ease,background .12s ease,color .12s ease;
+}
+button svg{width:18px;height:18px;flex:none}
+button:active{transform:scale(.96);background:rgba(247,243,234,.14)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[disabled]{opacity:.32;cursor:default}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:rgba(201,168,106,.12)}
+#pos{flex:1;min-width:0;text-align:center;line-height:1.35}
+#posChapter{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#posNum{display:block;color:var(--muted);font-size:12px;letter-spacing:.14em}
+#loadPill{
+  position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(6px);
+  z-index:11;background:var(--bar);border:1px solid var(--hairline);color:var(--text);border-radius:999px;
+  padding:8px 16px;font-size:13px;letter-spacing:.08em;opacity:0;pointer-events:none;transition:opacity .25s ease,transform .25s ease;
+  white-space:nowrap;
+}
+#loadPill.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:620px){
+  #bar{flex-wrap:wrap;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+  #pos{order:-1;flex-basis:100%}
+  #bar button{flex:1;justify-content:center;padding:8px 6px;font-size:13px}
+  #stage{padding-bottom:124px}
+  #book{width:min(100%,calc((100dvh - 188px)*1.5))}
+  #loadPill{bottom:calc(132px + env(safe-area-inset-bottom))}
+}
+/* ---- table of contents ---- */
+#tocBackdrop{position:fixed;inset:0;z-index:20;background:rgba(8,13,26,.55);opacity:0;pointer-events:none;transition:opacity .3s ease}
+#tocBackdrop.open{opacity:1;pointer-events:auto}
+#tocPanel{
+  position:fixed;top:0;right:0;bottom:0;z-index:21;width:min(360px,88vw);background:var(--panel);
+  border-left:1px solid var(--hairline);transform:translateX(102%);transition:transform .38s cubic-bezier(.32,.72,.24,1);
+  display:flex;flex-direction:column;padding:calc(16px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom));
+}
+#tocPanel.open{transform:translateX(0)}
+#tocPanel h2{font-size:16px;font-weight:normal;letter-spacing:.3em;color:var(--accent);padding:0 24px 4px}
+#tocPanel .tocSub{color:var(--muted);font-size:12px;letter-spacing:.12em;padding:0 24px 12px}
+#tocList{overflow-y:auto;padding:0 12px;flex:1}
+.tocItem{
+  width:100%;border:none;border-radius:8px;padding:12px;text-align:left;display:flex;align-items:baseline;gap:12px;
+  min-height:48px;
+}
+.tocItem:active{transform:scale(.985)}
+.tocItem .tocNo{color:var(--accent);font-size:12px;letter-spacing:.14em;flex:none;width:52px}
+.tocItem .tocTitle{flex:1;font-size:15px;line-height:1.5}
+.tocItem .tocPage{color:var(--muted);font-size:12px;flex:none}
+.tocItem.current{background:rgba(201,168,106,.13);box-shadow:inset 0 0 0 1px var(--hairline)}
+.tocItem.loading .tocPage{color:var(--accent)}
+#tocClose{margin:12px 24px 0;justify-content:center}
+/* ---- resume overlay ---- */
+#resumeOverlay{
+  position:fixed;inset:0;z-index:30;display:grid;place-items:center;padding:24px;
+  background:rgba(10,17,34,.72);backdrop-filter:blur(6px);
+}
+#resumeOverlay[hidden]{display:none}
+.resumeCard{
+  background:var(--panel);border:1px solid var(--hairline);border-radius:16px;padding:32px 28px;
+  text-align:center;max-width:420px;width:100%;box-shadow:0 24px 64px rgba(0,0,0,.5);
+}
+.resumeCard .veilStar{margin-bottom:16px}
+.resumeCard h1{font-size:26px;font-weight:normal;letter-spacing:.3em;text-indent:.3em;margin-bottom:12px}
+.resumeCard p{color:var(--muted);font-size:14px;line-height:1.8;margin-bottom:24px}
+.resumeCard .resumeBtns{display:flex;flex-direction:column;gap:12px}
+.resumeCard button{justify-content:center;min-height:48px;font-size:15px}
+#continueBtn{border-color:var(--accent);color:var(--accent);background:rgba(201,168,106,.12)}
+@media (prefers-reduced-motion:reduce){
+  button,#hint,#loadPill,#tocBackdrop{transition:none}
+  #tocPanel{transition:none}
+  .veilStar{animation:none;opacity:.8}
+}
+</style>
+</head>
+<body>
+<div id="bookTitle">うちゅうでいきる</div>
+<div id="hint">横にすると、見開きで読めます</div>
+<main id="stage" aria-label="うちゅうでいきる Web絵本">
+  <div id="book" role="img" aria-label="絵本の見開き。左右をタップ、またはドラッグしてめくります。中央をタップすると星が光ります。">
+    <div id="pages">
+      <img id="underImg" alt="">
+      <img id="staticImg" alt="">
+      <div id="castShadow"></div>
+      <div id="spine"></div>
+      <img id="flatImg" alt="">
+      <div id="veil"><div class="veilInner">
+        <div class="veilTitle">うちゅうでいきる</div>
+        <div class="veilStar"></div>
+        <div>よみこみちゅう</div>
+      </div></div>
+    </div>
+    <div id="flipLayer"></div>
+  </div>
+</main>
+<div id="loadPill" role="status"></div>
+<nav id="bar" aria-label="絵本の操作">
+  <button id="tocBtn" type="button" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1" fill="currentColor" stroke="none"/><circle cx="3.5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="3.5" cy="18" r="1" fill="currentColor" stroke="none"/></svg>
+    目次
+  </button>
+  <button id="prevBtn" type="button" aria-label="前の見開きへ">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    まえ
+  </button>
+  <div id="pos" aria-live="polite"><span id="posChapter"></span><span id="posNum"></span></div>
+  <button id="nextBtn" type="button" aria-label="次の見開きへ">
+    つぎ
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+  </button>
+  <button id="narrBtn" type="button" aria-pressed="false" aria-label="読み上げのオン・オフ">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>
+    <span id="narrLabel">読み上げ オフ</span>
+  </button>
+  <button id="autoBtn" type="button" aria-pressed="false" aria-label="自動でめくるオン・オフ">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l14 8-14 8z"/></svg>
+    <span id="autoLabel">自動 オフ</span>
+  </button>
+</nav>
+<div id="tocBackdrop"></div>
+<section id="tocPanel" role="dialog" aria-modal="true" aria-label="目次" aria-hidden="true">
+  <h2>目次</h2>
+  <div class="tocSub">うちゅうでいきる　全79見開き</div>
+  <div id="tocList"></div>
+  <button id="tocClose" type="button">閉じる</button>
+</section>
+<div id="resumeOverlay" hidden>
+  <div class="resumeCard">
+    <div class="veilStar"></div>
+    <h1>うちゅうでいきる</h1>
+    <p id="resumeInfo"></p>
+    <div class="resumeBtns">
+      <button id="continueBtn" type="button">つづきから読む</button>
+      <button id="restartBtn" type="button">はじめから読む</button>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+/* ===== constants: chapters from 場面コンテ v03 (spread number = scene number + 2) ===== */
+const TOTAL = 79;
+const CHAPTERS = [
+  { no:'第一章',   title:'あなたとは何か',                       scene:1  },
+  { no:'第二章',   title:'命とは何か',                           scene:8  },
+  { no:'第三章',   title:'宇宙とは何か',                         scene:14 },
+  { no:'第四章',   title:'生きるとは何か',                       scene:21 },
+  { no:'第五章',   title:'運命とは何か',                         scene:27 },
+  { no:'第六章',   title:'死ぬとは何か',                         scene:35 },
+  { no:'第七章',   title:'神とは何か',                           scene:44 },
+  { no:'第八章',   title:'祈るとは何か',                         scene:51 },
+  { no:'第九章',   title:'未来について、何がわかるのか',         scene:56 },
+  { no:'第十章',   title:'善いことと悪いことは、どう決まるのか', scene:61 },
+  { no:'第十一章', title:'幸せとは何か',                         scene:68 },
+];
+CHAPTERS.forEach(c => { c.spread = c.scene + 2; }); // 1-indexed spread number
+function chapterLabel(spread) { // spread: 1..79
+  if (spread === 1) return '表紙';
+  if (spread === 2) return '扉・目次';
+  if (spread === 78) return 'おわりに';
+  if (spread === 79) return '奥付';
+  let cur = CHAPTERS[0];
+  for (const c of CHAPTERS) if (spread >= c.spread) cur = c;
+  return cur.no + '　' + cur.title;
+}
+const NSTRIP = 28;              // vertical strips forming the turning leaf
+const BOOKMARK_KEY = 'uchu-de-ikiru-bookmark-v1';
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const $ = id => document.getElementById(id);
+const book = $('book'), flatImg = $('flatImg'), underImg = $('underImg'), staticImg = $('staticImg');
+const flipLayer = $('flipLayer'), castShadow = $('castShadow'), veil = $('veil');
+const posChapter = $('posChapter'), posNum = $('posNum'), loadPill = $('loadPill');
+const prevBtn = $('prevBtn'), nextBtn = $('nextBtn'), tocBtn = $('tocBtn');
+const narrBtn = $('narrBtn'), narrLabel = $('narrLabel');
+const autoBtn = $('autoBtn'), autoLabel = $('autoLabel');
+const tocPanel = $('tocPanel'), tocBackdrop = $('tocBackdrop'), tocList = $('tocList');
+
+window.__IMG__ = window.__IMG__ || {};
+window.__AUD__ = window.__AUD__ || {};
+
+/* ===== asset loading: dynamic <script> insertion (fetch fails on file://) =====
+   Contract: assets/img-001.js .. img-079.js set window.__IMG__[n] = data URL (n = spread 1..79)
+             audio/aud-001.js .. aud-079.js set window.__AUD__[n] = data URL                */
+let idx = 0;              // current spread, 0-based
+let focusIdx = 0;         // preload priority centre (current page or pending jump target)
+let pendingJump = null;   // spread number waiting for its image
+let autoOn = false, narrOn = false, autoWaiting = false, autoTimer = null;
+let narrationEnded = false, narrationWaiting = false;
+
+function makeStore() {
+  return Array.from({ length: TOTAL + 1 }, () => ({ status: 'idle', attempts: 0, deferred: null }));
+}
+const loaders = {
+  img: { store: makeStore(), queue: [], inFlight: 0, limit: 3, dir: 'assets/img-', data: () => window.__IMG__ },
+  aud: { store: makeStore(), queue: [], inFlight: 0, limit: 1, dir: 'audio/aud-',  data: () => window.__AUD__ },
+};
+function pad3(n) { return String(n).padStart(3, '0'); }
+function isReady(kind, n) { return n >= 1 && n <= TOTAL && loaders[kind].store[n].status === 'ready'; }
+function priorityOrder() {
+  const order = [focusIdx + 1];
+  for (let d = 1; d < TOTAL; d++) { order.push(focusIdx + 1 + d, focusIdx + 1 - d); }
+  return order.filter(n => n >= 1 && n <= TOTAL);
+}
+function requestLoad(kind, n) {
+  if (n < 1 || n > TOTAL) return Promise.resolve(false);
+  const L = loaders[kind], st = L.store[n];
+  if (st.status === 'ready') return Promise.resolve(true);
+  if (!st.deferred) {
+    let resolve; const promise = new Promise(r => { resolve = r; });
+    st.deferred = { promise, resolve };
+  }
+  if (st.status === 'idle') { st.status = 'queued'; L.queue.push(n); }
+  pump(kind); // re-sort the queue so a changed focus takes effect immediately
+  return st.deferred.promise;
+}
+function pump(kind) {
+  const L = loaders[kind];
+  const rank = new Map(priorityOrder().map((n, i) => [n, i]));
+  L.queue.sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
+  while (L.inFlight < L.limit && L.queue.length) {
+    const n = L.queue.shift();
+    const st = L.store[n];
+    if (st.status !== 'queued') continue;
+    st.status = 'loading'; L.inFlight++;
+    loadScript(L.dir + pad3(n) + '.js').then(() => {
+      const data = L.data()[n];
+      if (typeof data !== 'string' || !data) throw new Error('empty asset ' + n);
+      if (kind === 'img') return decodeImage(data);
+    }).then(() => {
+      L.inFlight--; st.status = 'ready'; st.attempts = 0;
+      if (st.deferred) st.deferred.resolve(true);
+      onAssetReady(kind, n); pump(kind);
+    }).catch(() => {
+      L.inFlight--; st.attempts++;
+      if (st.attempts >= 5) {
+        st.status = 'failed';
+        if (st.deferred) { st.deferred.resolve(false); st.deferred = null; }
+        onAssetFailed(kind, n);
+      } else {
+        st.status = 'retry-wait';
+        setTimeout(() => {
+          if (st.status === 'retry-wait') { st.status = 'queued'; L.queue.push(n); pump(kind); }
+        }, Math.min(8000, 1000 * st.attempts));
+      }
+      pump(kind);
+    });
+  }
+}
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = () => { s.remove(); resolve(); };
+    s.onerror = () => { s.remove(); reject(new Error(src)); };
+    document.head.appendChild(s);
+  });
+}
+function decodeImage(dataUrl) {
+  return new Promise(resolve => {
+    const im = new Image();
+    const done = () => resolve();
+    setTimeout(done, 4000); // never let a decode stall the turn gate forever
+    im.onload = () => { if (im.decode) im.decode().then(done, done); else done(); };
+    im.onerror = done; // script loaded; let <img> surface any problem rather than stall the gate
+    im.src = dataUrl;
+  });
+}
+function retryFailed(kind, n) {
+  const st = loaders[kind].store[n];
+  if (st && st.status === 'failed') { st.attempts = 0; st.status = 'idle'; requestLoad(kind, n); }
+}
+function onAssetReady(kind, n) {
+  if (kind === 'img') {
+    if (n === idx + 1) showFlat();
+    if (pendingJump === n) { doJump(n); return; }
+    updateUI();
+    if (autoWaiting) tryAutoAdvance();
+  } else {
+    if (narrOn && narrationWaiting && n === idx + 1) playNarration();
+    if (autoWaiting) tryAutoAdvance();
+  }
+}
+function onAssetFailed(kind, n) {
+  if (pendingJump === n) { pendingJump = null; focusIdx = idx; markTocLoading(null); showPill('よみこめませんでした'); }
+  updateUI();
+}
+function requestAllImages() { for (let n = 1; n <= TOTAL; n++) requestLoad('img', n); }
+function requestAudioWindow() {
+  if (!narrOn) return;
+  [idx + 1, idx + 2, idx, idx + 3, idx + 4].forEach(n => requestLoad('aud', n));
+}
+
+/* ===== small UI helpers ===== */
+let pillTimer = null;
+function showPill(text, ms = 1800) {
+  loadPill.textContent = text;
+  loadPill.classList.add('show');
+  clearTimeout(pillTimer);
+  pillTimer = setTimeout(() => loadPill.classList.remove('show'), ms);
+}
+function saveBookmark() {
+  try { localStorage.setItem(BOOKMARK_KEY, String(idx + 1)); } catch (e) { /* private mode etc. */ }
+}
+function showFlat() {
+  const n = idx + 1;
+  if (isReady('img', n)) {
+    flatImg.src = window.__IMG__[n];
+    flatImg.alt = chapterLabel(n) + '（' + n + ' / ' + TOTAL + '）';
+    veil.hidden = true;
+  } else {
+    veil.hidden = false;
+  }
+}
+function updateUI() {
+  const n = idx + 1;
+  posChapter.textContent = chapterLabel(n);
+  posNum.textContent = n + ' / ' + TOTAL;
+  book.setAttribute('aria-label',
+    '絵本の見開き。' + chapterLabel(n) + '、' + n + ' / ' + TOTAL +
+    '。左右をタップ、またはドラッグしてめくります。中央をタップすると星が光ります。');
+  if (flip) { prevBtn.disabled = false; nextBtn.disabled = false; }
+  else {
+    prevBtn.disabled = !(idx > 0 && isReady('img', idx));            // prev spread number = idx
+    nextBtn.disabled = !(idx < TOTAL - 1 && isReady('img', idx + 2)); // next spread number = idx + 2
+  }
+  tocBtn.disabled = !!flip;
+  narrBtn.setAttribute('aria-pressed', String(narrOn));
+  narrLabel.textContent = narrOn ? '読み上げ オン' : '読み上げ オフ';
+  autoBtn.setAttribute('aria-pressed', String(autoOn));
+  autoLabel.textContent = autoOn ? '自動 オン' : '自動 オフ';
+}
+
+/* ===== page-turn leaf: NSTRIP vertical strips chained along a bending curve =====
+   Forward turn: the right half of the current spread lifts, curls, folds over the spine
+   and lands as the left half of the next spread (its back face). Backward is mirrored.
+   Face A always carries the right-half image, face B the left-half image (see geometry below). */
+const strips = [];
+for (let i = 0; i < NSTRIP; i++) {
+  const strip = document.createElement('div'); strip.className = 'strip';
+  const faceA = document.createElement('div'); faceA.className = 'face faceA';
+  const faceB = document.createElement('div'); faceB.className = 'face faceB';
+  const shadeA = document.createElement('div'); shadeA.className = 'shade';
+  const glowA = document.createElement('div'); glowA.className = 'glow';
+  const shadeB = document.createElement('div'); shadeB.className = 'shade';
+  const glowB = document.createElement('div'); glowB.className = 'glow';
+  faceA.append(shadeA, glowA); faceB.append(shadeB, glowB);
+  strip.append(faceA, faceB);
+  flipLayer.appendChild(strip);
+  strips.push({ strip, faceA, faceB, shadeA, glowA, shadeB, glowB });
+}
+let flip = null; // {dir, from, to, p, v, target, raf, lastT, springing}
+function layoutStrips() {
+  const W = book.clientWidth, H = book.clientHeight, spine = W / 2, ds = spine / NSTRIP;
+  strips.forEach((s, i) => {
+    s.strip.style.width = (ds + 1) + 'px'; // 1px overlap hides seams
+    const size = W + 'px ' + H + 'px';
+    s.faceA.style.backgroundSize = size;
+    s.faceB.style.backgroundSize = size;
+    s.faceA.style.backgroundPosition = (-spine - i * ds) + 'px 0';
+    s.faceB.style.backgroundPosition = ((i + 1) * ds - spine) + 'px 0';
+  });
+}
+function renderFlip(p) {
+  if (!flip) return;
+  const W = book.clientWidth, spine = W / 2, L = spine, ds = L / NSTRIP, dir = flip.dir;
+  const phi = p * Math.PI, sinPhi = Math.sin(phi), cosPhi = Math.cos(phi);
+  let cx = 0, cz = 0;
+  for (let i = 0; i < NSTRIP; i++) {
+    const t = (i + 0.5) / NSTRIP;
+    // bend: fore edge leads while lifting, lags while landing; mid-leaf arches toward the reader
+    let a = phi + 0.55 * sinPhi * cosPhi * (2 * t - 1) + 0.35 * sinPhi * Math.sin(Math.PI * t);
+    a = Math.max(-0.15, Math.min(Math.PI + 0.15, a));
+    const deg = (dir > 0 ? -a : Math.PI + a) * 180 / Math.PI;
+    const s = strips[i];
+    s.strip.style.transform =
+      'translate3d(' + (spine + cx) + 'px,0,' + cz + 'px) rotateY(' + deg + 'deg)';
+    const shade = 0.30 * Math.sin(Math.max(0, Math.min(Math.PI, a)));
+    const glow = 0.10 * Math.max(0, Math.cos(a)) * sinPhi;
+    s.shadeA.style.opacity = shade.toFixed(3);
+    s.shadeB.style.opacity = shade.toFixed(3);
+    s.glowA.style.opacity = glow.toFixed(3);
+    s.glowB.style.opacity = (0.10 * Math.max(0, -Math.cos(a)) * sinPhi).toFixed(3);
+    cx += dir * Math.cos(a) * ds;
+    cz += Math.sin(a) * ds;
+  }
+  castShadow.style.left = (spine + cx - 90) + 'px';
+  castShadow.style.opacity = (0.85 * sinPhi).toFixed(3);
+}
+function canTurn(dir) {
+  const to = idx + dir;
+  return to >= 0 && to < TOTAL && isReady('img', to + 1);
+}
+function blockedFeedback(dir) {
+  const to = idx + dir;
+  if (to < 0 || to >= TOTAL) return;
+  retryFailed('img', to + 1);
+  requestLoad('img', to + 1);
+  showPill('つぎの ページを よみこみちゅう…');
+}
+function buildFlip(dir) {
+  const from = idx, to = idx + dir;
+  flip = { dir, from, to, p: 0, v: 0, target: 0, raf: null, lastT: 0, springing: false };
+  underImg.src = window.__IMG__[to + 1];
+  staticImg.src = window.__IMG__[from + 1];
+  // static half = the half of the current spread that stays put while the leaf turns
+  staticImg.style.clipPath = dir > 0 ? 'inset(0 50% 0 0)' : 'inset(0 0 0 50%)';
+  const rightImg = dir > 0 ? window.__IMG__[from + 1] : window.__IMG__[to + 1];
+  const leftImg  = dir > 0 ? window.__IMG__[to + 1]   : window.__IMG__[from + 1];
+  flipLayer.style.setProperty('--imgA', 'url("' + rightImg + '")');
+  flipLayer.style.setProperty('--imgB', 'url("' + leftImg + '")');
+  layoutStrips();
+  underImg.style.visibility = 'visible';
+  staticImg.style.visibility = 'visible';
+  flipLayer.style.visibility = 'visible';
+  flatImg.style.visibility = 'hidden';
+  renderFlip(0);
+  updateUI();
+}
+function teardownFlip(commit) {
+  const done = flip;
+  flip = null;
+  if (done && done.raf) cancelAnimationFrame(done.raf);
+  underImg.style.visibility = 'hidden';
+  staticImg.style.visibility = 'hidden';
+  flipLayer.style.visibility = 'hidden';
+  castShadow.style.opacity = '0';
+  flatImg.style.visibility = 'visible';
+  if (commit && done) {
+    idx = done.to;
+    focusIdx = pendingJump != null ? pendingJump - 1 : idx;
+    saveBookmark();
+    showFlat();
+    onPageCommitted();
+  } else if (autoOn && !drag) {
+    scheduleAuto(); // leaf was caught and put back: auto pacing resumes from this page
+  }
+  updateUI();
+}
+function springFlip(target, v0) {
+  if (!flip) return;
+  flip.target = target;
+  flip.v = v0;
+  flip.springing = true;
+  flip.lastT = performance.now();
+  if (flip.raf) cancelAnimationFrame(flip.raf);
+  if (reduced) { // short, quiet settle instead of a spring
+    const startP = flip.p, startT = performance.now(), dur = 150;
+    const step = now => {
+      if (!flip) return;
+      const k = Math.min(1, (now - startT) / dur);
+      flip.p = startP + (target - startP) * k;
+      renderFlip(flip.p);
+      if (k < 1) { flip.raf = requestAnimationFrame(step); }
+      else { flip.raf = null; flip.springing = false; teardownFlip(target === 1); }
+    };
+    flip.raf = requestAnimationFrame(step);
+    return;
+  }
+  const stiffness = 130, damping = 2 * Math.sqrt(stiffness) * 0.98; // near-critical: no bounce
+  const step = now => {
+    if (!flip) return;
+    const dt = Math.min(0.032, Math.max(0.001, (now - flip.lastT) / 1000));
+    flip.lastT = now;
+    const acc = -stiffness * (flip.p - flip.target) - damping * flip.v;
+    flip.v += acc * dt;
+    flip.p += flip.v * dt;
+    if (flip.p > 1) { flip.p = 1; flip.v = Math.min(flip.v, 0); }
+    if (flip.p < 0) { flip.p = 0; flip.v = Math.max(flip.v, 0); }
+    renderFlip(flip.p);
+    if (Math.abs(flip.p - flip.target) < 0.0015 && Math.abs(flip.v) < 0.03) {
+      flip.p = flip.target;
+      renderFlip(flip.p);
+      flip.raf = null; flip.springing = false;
+      teardownFlip(flip.target === 1);
+      return;
+    }
+    flip.raf = requestAnimationFrame(step);
+  };
+  flip.raf = requestAnimationFrame(step);
+}
+/* manual=true stops auto-turn; auto turns pass manual=false. Returns true if a turn started/continues. */
+function turn(dir, manual = true) {
+  if (flip) { // interrupt: same direction completes, opposite reverses back
+    if (manual) stopAuto();
+    if (dir === flip.dir) springFlip(1, Math.max(flip.v, 1.8));
+    else springFlip(0, Math.min(flip.v, -1.8));
+    return true;
+  }
+  if (!canTurn(dir)) { blockedFeedback(dir); return false; }
+  if (manual) stopAuto();
+  buildFlip(dir);
+  springFlip(1, 2.1);
+  return true;
+}
+
+/* ===== narration + auto-turn ===== */
+const audioEl = new Audio();
+audioEl.preload = 'auto';
+function playNarration(forceReplay = false) {
+  if (!narrOn) return;
+  requestAudioWindow();
+  const n = idx + 1;
+  if (!isReady('aud', n)) {
+    narrationWaiting = true;
+    retryFailed('aud', n);
+    showPill('よみあげを よみこみちゅう…');
+    return;
+  }
+  narrationWaiting = false;
+  if (forceReplay || audioEl.dataset.page !== String(n) || audioEl.ended) {
+    audioEl.src = window.__AUD__[n];
+    audioEl.dataset.page = String(n);
+    narrationEnded = false;
+  }
+  const pr = audioEl.play();
+  if (pr && pr.catch) pr.catch(() => { /* autoplay policy: next user gesture retries via toggle/tap */ });
+}
+function stopNarration() {
+  audioEl.pause();
+  narrationWaiting = false;
+}
+audioEl.addEventListener('ended', () => {
+  if (audioEl.dataset.page !== String(idx + 1)) return;
+  narrationEnded = true;
+  if (autoOn) scheduleAuto(900); // a small breath after the reading ends
+});
+function onPageCommitted() {
+  stopNarration();
+  audioEl.dataset.page = '';
+  narrationEnded = false;
+  requestAudioWindow();
+  if (narrOn) playNarration();
+  if (autoOn) scheduleAuto();
+}
+function stopAuto() {
+  if (!autoOn && !autoTimer) { autoWaiting = false; return; }
+  autoOn = false; autoWaiting = false;
+  clearTimeout(autoTimer); autoTimer = null;
+  updateUI();
+}
+function scheduleAuto(delayMs) {
+  clearTimeout(autoTimer); autoTimer = null;
+  if (!autoOn) return;
+  if (narrOn && !narrationEnded) return; // the 'ended' event schedules the advance
+  const wait = delayMs != null ? delayMs : 5200;
+  autoTimer = setTimeout(tryAutoAdvance, wait);
+}
+function tryAutoAdvance() {
+  autoTimer = null;
+  if (!autoOn || flip || drag) { autoWaiting = autoOn; return; }
+  if (idx >= TOTAL - 1) { stopAuto(); showPill('さいごの ページです'); return; }
+  const imageReady = isReady('img', idx + 2);
+  const audioReady = !narrOn || isReady('aud', idx + 2); // next narration must be loaded too
+  if (imageReady && audioReady) {
+    autoWaiting = false;
+    turn(1, false);
+  } else {
+    autoWaiting = true; // onAssetReady retries when the gate opens
+    if (!imageReady) requestLoad('img', idx + 2);
+    if (!audioReady) requestLoad('aud', idx + 2);
+  }
+}
+narrBtn.addEventListener('click', () => {
+  narrOn = !narrOn;
+  if (narrOn) { requestAudioWindow(); playNarration(); }
+  else stopNarration();
+  updateUI();
+  if (autoOn) scheduleAuto(); // re-evaluate pacing (narration-driven vs timed)
+});
+autoBtn.addEventListener('click', () => {
+  if (autoOn) { stopAuto(); return; }
+  if (idx >= TOTAL - 1) { showPill('さいごの ページです'); return; }
+  autoOn = true;
+  updateUI();
+  if (narrOn && narrationEnded) playNarration(true); // hear this page, then advance on 'ended'
+  else if (narrOn && audioEl.paused && !narrationWaiting) playNarration();
+  scheduleAuto();
+});
+prevBtn.addEventListener('click', () => turn(-1, true));
+nextBtn.addEventListener('click', () => turn(1, true));
+
+/* ===== star + bell on centre tap (WebAudio, same frame as the sparkle) ===== */
+let audioCtx = null;
+function bell() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime;
+    [[1568, 0.055], [2349, 0.02]].forEach(([freq, gain]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t); o.stop(t + 1.25);
+    });
+  } catch (e) { /* no audio output available */ }
+}
+function sparkle(x, y) {
+  bell();
+  const star = document.createElement('div');
+  star.className = 'sparkStar';
+  star.style.left = (x - 13) + 'px'; star.style.top = (y - 13) + 'px';
+  book.appendChild(star);
+  star.animate(
+    [{ transform: 'scale(.3) rotate(0deg)', opacity: 1 },
+     { transform: 'scale(1.6) rotate(35deg)', opacity: 0 }],
+    { duration: reduced ? 220 : 800, easing: 'ease-out' }
+  ).onfinish = () => star.remove();
+  if (reduced) return;
+  for (let i = 0; i < 6; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'sparkDot';
+    dot.style.left = (x - 3) + 'px'; dot.style.top = (y - 3) + 'px';
+    book.appendChild(dot);
+    const ang = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
+    const dist = 34 + Math.random() * 30;
+    dot.animate(
+      [{ transform: 'translate(0,0) scale(1)', opacity: 1 },
+       { transform: 'translate(' + Math.cos(ang) * dist + 'px,' + Math.sin(ang) * dist + 'px) scale(.3)', opacity: 0 }],
+      { duration: 650 + Math.random() * 250, easing: 'ease-out' }
+    ).onfinish = () => dot.remove();
+  }
+}
+
+/* ===== pointer: drag 1:1 with the fore-edge, interruptible, velocity handed to the spring ===== */
+let drag = null;
+function foreEdgeX(dir, p) {
+  const W = book.clientWidth, spine = W / 2;
+  return spine + dir * spine * Math.cos(Math.PI * p);
+}
+function pFromForeX(dir, foreX) {
+  const W = book.clientWidth, spine = W / 2;
+  const ratio = Math.max(-1, Math.min(1, (foreX - spine) / (dir * spine)));
+  return Math.acos(ratio) / Math.PI;
+}
+book.addEventListener('pointerdown', e => {
+  if (e.button !== undefined && e.button !== 0) return;
+  try { book.setPointerCapture(e.pointerId); } catch (err) { /* noop */ }
+  if (flip) { // grab the leaf mid-flight: continue from the value on screen
+    if (flip.raf) cancelAnimationFrame(flip.raf);
+    flip.raf = null; flip.springing = false;
+    drag = {
+      id: e.pointerId, mode: 'flip', grabbedFlip: true,
+      startX: e.clientX, startY: e.clientY,
+      refX: e.clientX, foreX0: foreEdgeX(flip.dir, flip.p),
+      hist: [{ p: flip.p, t: performance.now() }], moved: false, blockedDir: 0,
+    };
+  } else {
+    drag = {
+      id: e.pointerId, mode: 'pending', grabbedFlip: false,
+      startX: e.clientX, startY: e.clientY, refX: e.clientX, foreX0: 0,
+      hist: [], moved: false, blockedDir: 0,
+    };
+  }
+});
+function beginDragFlip(dir, clientX) {
+  if (!canTurn(dir)) { blockedFeedback(dir); drag.mode = 'blocked'; drag.blockedDir = dir; return false; }
+  stopAuto();
+  buildFlip(dir);
+  const W = book.clientWidth;
+  drag.mode = 'flip'; drag.grabbedFlip = false;
+  drag.foreX0 = dir > 0 ? W : 0;
+  drag.refX = drag.startX + (dir > 0 ? -8 : 8); // absorb the 8px direction threshold, no jump
+  drag.hist = [{ p: 0, t: performance.now() }];
+  moveDragFlip(clientX);
+  return true;
+}
+function moveDragFlip(clientX) {
+  const foreX = drag.foreX0 + (clientX - drag.refX);
+  flip.p = pFromForeX(flip.dir, foreX);
+  renderFlip(flip.p);
+  const now = performance.now();
+  drag.hist.push({ p: flip.p, t: now });
+  drag.hist = drag.hist.filter(h => now - h.t < 120);
+  return foreX;
+}
+book.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+  if (Math.abs(dx) > 8) drag.moved = true;
+  if (drag.mode === 'pending' || drag.mode === 'blocked') {
+    if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 0.7) {
+      const dir = dx < 0 ? 1 : -1;
+      if (drag.mode === 'pending' || dir !== drag.blockedDir) beginDragFlip(dir, e.clientX);
+    }
+    return;
+  }
+  if (drag.mode === 'flip' && flip) {
+    const foreX = moveDragFlip(e.clientX);
+    // pushed fully back and beyond: hand over to the opposite leaf if it is loaded
+    const W = book.clientWidth;
+    const beyond = flip.dir > 0 ? foreX - W : -foreX;
+    if (flip.p <= 0.001 && beyond > 28) {
+      const newDir = -flip.dir;
+      teardownFlip(false);
+      drag.startX = e.clientX; drag.startY = e.clientY;
+      if (!beginDragFlip(newDir, e.clientX)) { /* stays blocked; pill already shown */ }
+    }
+  }
+});
+function endDrag(e, cancelled) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  const rect = book.getBoundingClientRect();
+  if (d.mode === 'pending') {
+    if (cancelled) return;
+    const rel = (e.clientX - rect.left) / rect.width;
+    if (rel < 0.3) turn(-1, true);
+    else if (rel > 0.7) turn(1, true);
+    else sparkle(e.clientX - rect.left, e.clientY - rect.top);
+    return;
+  }
+  if (d.mode === 'flip' && flip) {
+    let v = 0;
+    const h = d.hist;
+    if (h.length >= 2) {
+      const dt = Math.max(16, h[h.length - 1].t - h[0].t) / 1000;
+      v = (h[h.length - 1].p - h[0].p) / dt;
+    }
+    v = Math.max(-6, Math.min(6, v));
+    let target;
+    if (d.grabbedFlip && !d.moved) target = flip.p > 0.5 ? 1 : 0; // caught and released: settle by position
+    else target = (flip.p + v * 0.16) > 0.5 ? 1 : 0;               // momentum projection picks the landing side
+    springFlip(target, v);
+    if (autoWaiting) { /* auto re-evaluates after commit via onPageCommitted */ }
+  }
+}
+book.addEventListener('pointerup', e => endDrag(e, false));
+book.addEventListener('pointercancel', e => endDrag(e, true));
+book.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('keydown', e => {
+  if (tocPanel.classList.contains('open')) {
+    if (e.key === 'Escape') closeToc();
+    return;
+  }
+  if (!$('resumeOverlay').hidden) return;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); turn(1, true); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); turn(-1, true); }
+});
+
+/* ===== table of contents + chapter jump (waits for the image; never shows an unloaded page) ===== */
+const tocItems = [];
+function buildToc() {
+  const entries = [{ no: '', title: '表紙から読む', spread: 1 }]
+    .concat(CHAPTERS.map(c => ({ no: c.no, title: c.title, spread: c.spread })));
+  entries.forEach(en => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tocItem'; b.dataset.spread = en.spread;
+    const no = document.createElement('span'); no.className = 'tocNo'; no.textContent = en.no;
+    const ti = document.createElement('span'); ti.className = 'tocTitle'; ti.textContent = en.title;
+    const pg = document.createElement('span'); pg.className = 'tocPage'; pg.textContent = en.spread + ' / ' + TOTAL;
+    b.append(no, ti, pg);
+    b.addEventListener('click', () => jumpTo(en.spread));
+    tocList.appendChild(b);
+    tocItems.push(b);
+  });
+}
+function markTocLoading(spread) {
+  tocItems.forEach(b => {
+    const isLoading = spread != null && Number(b.dataset.spread) === spread;
+    b.classList.toggle('loading', isLoading);
+    b.querySelector('.tocPage').textContent =
+      isLoading ? 'よみこみちゅう…' : b.dataset.spread + ' / ' + TOTAL;
+  });
+}
+function refreshTocCurrent() {
+  tocItems.forEach(b => {
+    const s = Number(b.dataset.spread);
+    const next = tocItems.map(x => Number(x.dataset.spread)).filter(x => x > s);
+    const end = next.length ? Math.min.apply(null, next) - 1 : TOTAL;
+    b.classList.toggle('current', idx + 1 >= s && idx + 1 <= end);
+  });
+}
+function openToc() {
+  stopAuto();
+  refreshTocCurrent();
+  tocPanel.classList.add('open');
+  tocBackdrop.classList.add('open');
+  tocPanel.setAttribute('aria-hidden', 'false');
+  $('tocClose').focus();
+}
+function closeToc() {
+  tocPanel.classList.remove('open');
+  tocBackdrop.classList.remove('open');
+  tocPanel.setAttribute('aria-hidden', 'true');
+  if (pendingJump != null) { pendingJump = null; focusIdx = idx; markTocLoading(null); }
+  tocBtn.focus();
+}
+tocBtn.addEventListener('click', openToc);
+$('tocClose').addEventListener('click', closeToc);
+tocBackdrop.addEventListener('click', closeToc);
+function jumpTo(spread) {
+  if (spread === idx + 1) { closeToc(); return; }
+  retryFailed('img', spread);
+  if (isReady('img', spread)) { doJump(spread); return; }
+  pendingJump = spread;
+  focusIdx = spread - 1; // boost this chapter in the preload queue
+  requestLoad('img', spread);
+  markTocLoading(spread);
+}
+function doJump(spread) {
+  pendingJump = null;
+  markTocLoading(null);
+  tocPanel.classList.remove('open');
+  tocBackdrop.classList.remove('open');
+  tocPanel.setAttribute('aria-hidden', 'true');
+  stopAuto();
+  const apply = () => {
+    idx = spread - 1;
+    focusIdx = idx;
+    saveBookmark();
+    showFlat();
+    flatImg.style.opacity = '1';
+    onPageCommitted();
+    updateUI();
+  };
+  if (reduced) { apply(); return; }
+  flatImg.style.transition = 'opacity .18s ease';
+  flatImg.style.opacity = '0';
+  setTimeout(() => { apply(); setTimeout(() => { flatImg.style.transition = ''; }, 200); }, 190);
+}
+
+/* ===== bookmark resume + init ===== */
+function init() {
+  buildToc();
+  let saved = 1;
+  try { saved = parseInt(localStorage.getItem(BOOKMARK_KEY), 10) || 1; } catch (e) { saved = 1; }
+  saved = Math.max(1, Math.min(TOTAL, saved));
+  idx = saved - 1;
+  focusIdx = idx;
+  requestAllImages();
+  showFlat();
+  updateUI();
+  if (saved > 1) {
+    $('resumeInfo').textContent =
+      '前回は ' + saved + ' / ' + TOTAL + '（' + chapterLabel(saved) + '）まで読みました。';
+    $('resumeOverlay').hidden = false;
+    $('continueBtn').focus();
+  }
+  $('continueBtn').addEventListener('click', () => {
+    $('resumeOverlay').hidden = true;
+    showFlat(); updateUI();
+  });
+  $('restartBtn').addEventListener('click', () => {
+    $('resumeOverlay').hidden = true;
+    idx = 0; focusIdx = 0;
+    saveBookmark();
+    requestLoad('img', 1);
+    showFlat(); updateUI();
+  });
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(() => { if (flip) { layoutStrips(); renderFlip(flip.p); } }).observe(book);
+  }
+}
+init();
+</script>
+</body>
+</html>
