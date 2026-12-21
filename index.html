@@ -44,10 +44,19 @@ body::before{
   color:var(--text);background:var(--bar);border:1px solid var(--hairline);border-radius:999px;
   padding:8px 16px;font-size:14px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .3s ease;
 }
+/* quiet way back to the Hierophany concept site; sits outside the book, never over the pages */
+#backLink{
+  position:fixed;top:calc(6px + env(safe-area-inset-top));right:12px;z-index:10;
+  font-size:13px;letter-spacing:.08em;color:var(--muted);text-decoration:none;white-space:nowrap;
+  padding:10px 6px;transition:color .12s ease;
+}
+#backLink:hover,#backLink:focus-visible{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+#backLink:active{color:var(--accent)}
 @media (orientation:portrait){
   #hint{opacity:1}
   #bookTitle{display:none}
   #stage{padding-top:64px}
+  #backLink{right:auto;left:8px;top:calc(50px + env(safe-area-inset-top))}
 }
 /* ---- book ---- */
 #book{
@@ -173,7 +182,7 @@ button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);backg
 .resumeCard button{justify-content:center;min-height:48px;font-size:15px}
 #continueBtn{border-color:var(--accent);color:var(--accent);background:rgba(201,168,106,.12)}
 @media (prefers-reduced-motion:reduce){
-  button,#hint,#loadPill,#tocBackdrop{transition:none}
+  button,#hint,#loadPill,#tocBackdrop,#backLink{transition:none}
   #tocPanel{transition:none}
   .veilStar{animation:none;opacity:.8}
 }
@@ -181,6 +190,7 @@ button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);backg
 </head>
 <body>
 <div id="bookTitle">うちゅうでいきる</div>
+<a id="backLink" href="https://hierophany-jp.github.io/Hierophany/">Hierophanyへ戻る</a>
 <div id="hint">横にすると、見開きで読めます</div>
 <main id="stage" aria-label="うちゅうでいきる Web絵本">
   <div id="book" role="img" aria-label="絵本の見開き。左右をタップ、またはドラッグしてめくります。中央をタップすると星が光ります。">
